@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#14110f">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Тренажер бариста — технологическая карта</title>
+<style>
+:root{--bg:#14110f;--card:#211c18;--card2:#2b241e;--tx:#f1e8df;--mut:#a39485;--ac:#d9a066;--ok:#6fbf8b;--bad:#e07a6f;--bd:#3a3028}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at top,#221a14,var(--bg) 60%);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:760px;margin:0 auto;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));padding-top:calc(16px + env(safe-area-inset-top))}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+h1{font-size:clamp(1.2rem,4vw,1.7rem);margin:8px 0 2px}
+.sub{color:var(--mut);font-size:.9rem;margin-bottom:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+select,button{background:var(--card2);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;font-size:.95rem;cursor:pointer;font-family:inherit}
+button:hover,select:hover{border-color:var(--ac)}
+button.pri{background:var(--ac);color:#1b130c;border-color:var(--ac);font-weight:600}
+button.ok{border-color:var(--ok);color:var(--ok)}button.bad{border-color:var(--bad);color:var(--bad)}
+.stats{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:.9rem;margin-bottom:10px}
+.stats b{color:var(--tx)}
+.prog{height:6px;background:var(--bd);border-radius:6px;overflow:hidden;margin-bottom:16px}
+.prog i{display:block;height:100%;width:0;background:var(--ac);transition:width .3s}
+.scene{perspective:1200px;height:min(480px,70vh);min-height:340px}
+.card{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .55s;cursor:pointer}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:22px;display:flex;flex-direction:column;box-shadow:0 12px 30px #0008;overflow:auto}
+.front{align-items:center;justify-content:center;text-align:center}
+.code{color:var(--ac);font-weight:700;letter-spacing:.05em}
+.name{font-size:clamp(1.6rem,6vw,2.4rem);font-weight:700;margin:10px 0}
+.vol{font-size:1.3rem;color:var(--ac)}
+.hint{color:var(--mut);font-size:.8rem;margin-top:18px}
+.back{transform:rotateY(180deg)}
+.back h3{margin:0 0 4px;font-size:1.15rem}
+.lab{color:var(--ac);font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 6px}
+ul{margin:0;padding-left:20px}li{margin:3px 0}
+.method{line-height:1.5}
+.nav{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.nav button{flex:1;min-width:100px}
+.end{text-align:center;padding:40px 16px;background:var(--card);border:1px solid var(--bd);border-radius:18px}
+.end h2{margin-top:0}
+@media(max-width:480px){.wrap{padding:12px}.face{padding:16px}.bar>*{flex:1}}
+</style></head><body>
+<div class="wrap">
+<h1>☕ Тренажер бариста</h1>
+<div class="sub">Технологическая карта кофейни — карточки для запоминания рецептов</div>
+<div class="bar">
+<select id="flt"></select>
+<button id="shuf">🔀 Перемешать</button>
+<button id="rst">↺ Сначала</button>
+</div>
+<div class="stats"><span>Карточка: <b id="pos">0/0</b></span><span>Знаю: <b id="kn">0</b></span><span>Повторить: <b id="rp">0</b></span></div>
+<div class="prog"><i id="pb"></i></div>
+<div id="stage"></div>
+<div class="nav" id="nav">
+<button id="prev">← Назад</button>
+<button id="flipb" class="pri">Перевернуть</button>
+<button id="next">Далее →</button>
+</div>
+<div class="nav" id="grade">
+<button class="bad" id="no">✗ Повторить</button>
+<button class="ok" id="yes">✓ Знаю</button>
+</div>
+</div>
+<script>
+const M={
+am:"вывариваем эспрессо в стакан, сверху наливаем горячую воду из бойлера (температура подачи 85-90)",
+cap:"готовим эспрессо в стакан, взбиваем молоко до однородной плотной консистенции, при этом молоко должно оставаться достаточно жидким для удобства рисования, неприрывно вливаем в стакан одновременно формируя рисунок (температура подачи 55-60)",
+raf:"в питчер заливаем все ингредиенты и взбиваем форсункой до однородной плотной консистенции с глянцевой пеной, переливаем в стакан (температура подачи 55-60)",
+cc:"в большой питчер наливаем молоко, засыпаем порошок, взбиваем форсункой, переливаем в стакан (температура подачи 55-60)",
+tea:"в стакан 350мл добавляем все ингредиенты, заливаем водой из бойлера. уточняем необходимость разбавить холодной водой и добавить сироп (важно!)",
+mix:"в питчер добавляем все - форсуним. размешиваем ложкой до однородной массы и переливаем в стакан",
+mixh:"в питчер добавляем все - форсуним. размешиваем ложкой до однородной массы и переливаем в стакан - сверху халва присыпка",
+mixs:"в питчер добавляем все - форсуним и переливаем в стакан",
+ms:"в миксер добавляем все, пробиваем более 1.5 минуты без комков мороженного",
+shk:"в шейкер добавляем молоко и лёд. взбалтываем шейкер до глухого звука льда. переливаем в коктейльный стакан (400мл), сверху добавляем двойной эспрессо"
+};
+const D=[
+["#01","Американо",250,"эспрессо 2 порции, горячая вода 200гр",M.am],
+["#02","Американо",350,"эспрессо 2 порции (1,5 пролива), горячая вода 300гр",M.am],
+["#03","Капучино",250,"эспрессо 1 порция, молоко 150гр",M.cap],
+["#04","Капучино",350,"эспрессо 2 порции, молоко 220гр",M.cap],
+["#05","Латте",250,"эспрессо 1 порция (14гр), молоко 160гр",M.cap],
+["#06","Латте",350,"эспрессо 2 порции (24гр), молоко 230гр",M.cap],
+["#07","Флэт уайт",250,"эспрессо 2 порции, молоко 120гр",M.cap],
+["#08","Флэт уайт",350,"эспрессо 2 порции (2 пролива), молоко 200гр",M.cap],
+["#09","Раф - кофе",250,"эспрессо 1 порция, сливки 60гр, молоко 70гр, сироп 15гр",M.raf],
+["#10","Раф - кофе",350,"эспрессо 2 порция, сливки 100гр, молоко 120гр, сироп 25гр",M.raf],
+["#11","Какао",250,"молоко 150гр, какао порошок 15гр",M.cc],
+["#12","Какао",350,"молоко 250гр, какао порошок 25гр",M.cc],
+["#13","Горячий шоколад",250,"молоко 150гр, шоколад порошок 15гр",M.cc],
+["#14","Горячий шоколад",350,"молоко 250гр, шоколад порошок 25гр",M.cc],
+["#15","Просто чай",350,"пакетик чая 1шт, горячая вода 350мл",M.tea],
+["#16","Чай таежный",350,"пакетик чая таежный 1шт, сироп малина 20гр, лимон 10гр, горячая вода 350мл",M.tea],
+["#17","Чай фруктовый пунш",350,"пакетик чая фруктовый пунш 1шт, лимон 10гр, горячая вода 350мл",M.tea],
+["#18","Чай облепиха-апельсин",350,"соус облепиха-апельсин 130гр, горячая вода 220гр","в питчер добавляем соус, воду 50гр и форсункой доводим до кипения. переливаем в стакан, добавляем остальную воду"],
+["#19","Облепиха апельсин (из под руки - без готового соуса)",350,"облепиха 50гр, апельсин 30гр, лимон 10гр, сахарный сироп 20гр, вода кипяченная 220гр","в питчер добавляем облепиху, апельсин, лимон, сахарный сироп - давим мадлером. добавляем немного воды, доводим до кипения форсункой. переливаем в стакан, добавляем воды до края отступая 1см"],
+["#20","Лимонад",400,"лимон 50гр, сахарный сироп 40гр, лед 7шт, газ вода 200гр","в коктейльный стакан добавляем ломтики лимона, сахарный сироп - давим мадлером. добавляем лед и газ воду - перемешиваем"],
+["#21","Айс-латте",400,"эспрессо 2 порции, молоко 250гр, лед 7шт",M.shk],
+["#22","Апероль",400,"газ вода 200гр, сироп горький апельсин 40гр, сок апельсиновый фреш 80гр, лед 7шт, апельсин ломтик 30гр","в коктейльный стакан (400мл) добавляем лед, сок, сироп и апельсин. добавляем газ воду на половину - перемешиваем ложкой, добавляем воду до краев"],
+["#23","Бамблби",400,"эспрессо 2 порции, сок апельсиновый фреш 250гр, сироп карамель 20гр, лед 7шт","в шейкер добавляем сок, сироп, лед. взбалтываем шейкер до глухого звука льда. переливаем в коктейльный стакан (400мл), сверху добавляем двойной эспрессо"],
+["#24","Чай имбирь лимон",350,"имбирь 8гр, лимон 20гр, мед 20гр, чай с бергамотом 5гр","в питчер натираем имбирь, добавляем лимон, мед - мадлерим. добавляем чай и заливаем горячей водой. кипятим, процеживаем в стакан и добавляем воду"],
+["#25","Раф Масала",350,"эспрессо 2 порции, молоко 120гр, сливки 100гр, смесь специи 3.5гр, ванильный сироп 20гр","в питчер добавляем все и форсуним"],
+["#26","Глинтвейн",350,"вишня 60гр, лимон 20гр, апельсин 20гр, сироп амаретто 20гр, специи 3гр, сахарный сироп 20гр (2 нажатия)","в большой питчер добавляем все и горячую воду (50гр) - мадлерим. кипятим форсункой, переливаем в стакан. добавляем воду"],
+["#27","Чай малина лайм",350,"пюре малины 30гр, лайм 20гр, сироп амаретто 35гр","в питчер добавляем все - мадлерим. добавляем воды (50гр) - кипятим форсункой. переливаем в стакан. добавляем воду"],
+["#28","Какао чили",350,"молоко 250гр, какао порошок 25гр, специи 7-10 порции","в питчер добавляем все - форсуним"],
+["#29","Шмель",350,"эспрессо 2 порции, сок апельсиновый фреш 260гр, сироп карамель 20гр, корица 1гр","в стакан вывариваем эспрессо 2 порции, добавляем сироп и корицу. в питчер добавляем сок - форсуним и добавляем в стакан"],
+["#30","Раф цитрусовый",350,"эспрессо 1 порция, молоко 120гр, сливки 100гр, сироп ваниль 20гр, цедра апельсина не менее 10гр","в питчер добавляем цедру, сироп, эспрессо - мадлерим. добавляем молоко - форсуним"],
+["#31","Раф сникерс",350,"эспрессо 2 порции, молоко 100гр, сливки 100гр, соус сникерс 60гр",M.mix],
+["#32","Раф арахис",350,"эспрессо 2 порции, молоко 120гр, сливки 100гр, арахисовая паста 30гр, сахарный сироп 20гр",M.mix],
+["#33","Раф халва",350,"эспрессо 2 порции, молоко 120гр, сливки 100гр, соус халва 40гр, халва присыпка 5гр",M.mixh],
+["#34","Раф лаванда",350,"эспрессо 1 порции, молоко 120гр, сливки 100гр, отвар лаванда 25гр",M.mixs],
+["#35","Раф соленая карамель",350,"эспрессо 2 порции, молоко 120гр, сливки 100гр, сироп соленая карамель 25гр",M.mixs],
+["#36","Раф сникерс (из под руки)",350,"эспрессо 2 порции, молоко 100гр, сливки 100гр, арахисовая паста 30гр, порошок горячий шоколад 5гр, сироп соленая карамель 15гр",M.mix],
+["#37","Раф халва (из под руки)",350,"эспрессо 2 порции, молоко 120гр, сливки 100гр, халва 15гр, сахарный сироп 20гр, халва присыпка 5гр",M.mixh],
+["#38","Классический милкшейк",400,"молоко 160гр, мороженное 140гр",M.ms],
+["#39","Классический милкшейк",500,"молоко 190гр, мороженное 170гр",M.ms],
+["#40","Классический с сиропом милкшейк",400,"молоко 160гр, мороженное 140гр, сироп 25гр",M.ms],
+["#41","Классический с сиропом милкшейк",500,"молоко 190гр, мороженное 170гр, сироп 30гр",M.ms],
+["#42","Кофейный милкшейк",400,"молоко 160гр, мороженное 140гр, эспрессо 1 порция",M.ms],
+["#43","Кофейный милкшейк",500,"молоко 190гр, мороженное 170гр, эспрессо 2 порции",M.ms]
+].map(r=>({code:r[0],name:r[1],vol:r[2],ing:r[3].split(", "),met:r[4]}));
+const $=id=>document.getElementById(id);
+let deck=[],i=0,known=new Set(),rep=new Set(),flipped=false;
+const vols=[...new Set(D.map(c=>c.vol))].sort((a,b)=>a-b);
+$('flt').innerHTML='<option value="all">Все карточки ('+D.length+')</option>'+vols.map(v=>'<option value="'+v+'">Только '+v+' мл</option>').join('');
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function build(shuffle){
+ const f=$('flt').value;
+ deck=D.filter(c=>f==='all'||c.vol==f);
+ if(shuffle)deck.sort(()=>Math.random()-.5);
+ i=0;known.clear();rep.clear();render();
+}
+function render(){
+ if(!deck.length)return;
+ const done=known.size+rep.size;
+ $('kn').textContent=known.size;$('rp').textContent=rep.size;
+ $('pb').style.width=(done/deck.length*100)+'%';
+ if(i>=deck.length){
+  $('stage').innerHTML='<div class="end"><h2>Круг завершён 🎉</h2><p>Знаю: <b>'+known.size+'</b> из '+deck.length+'<br>Нужно повторить: <b>'+rep.size+'</b></p>'+(rep.size?'<button class="pri" id="again">Повторить только сложные</button>':'')+'</div>';
+  $('pos').textContent=deck.length+'/'+deck.length;
+  document.querySelectorAll('.nav').forEach(n=>n.style.display='none');
+  const ag=$('again');if(ag)ag.onclick=()=>{deck=deck.filter(c=>rep.has(c.code));i=0;known.clear();rep.clear();document.querySelectorAll('.nav').forEach(n=>n.style.display='flex');render()};
+  return;
+ }
+ const c=deck[i];flipped=false;
+ $('pos').textContent=(i+1)+'/'+deck.length;
+ $('stage').innerHTML='<div class="scene"><div class="card" id="card"><div class="face front"><div class="code">'+c.code+'</div><div class="name">'+esc(c.name)+'</div><div class="vol">'+c.vol+' мл</div><div class="hint">Нажмите, чтобы увидеть рецепт</div></div><div class="face back"><h3>'+esc(c.name)+' — '+c.vol+' мл</h3><div class="lab">Состав</div><ul>'+c.ing.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><div class="lab">Приготовление</div><div class="method">'+esc(c.met)+'</div></div></div></div>';
+ $('card').onclick=flip;
+}
+function flip(){const c=$('card');if(!c)return;flipped=!flipped;c.classList.toggle('flip',flipped)}
+function go(d){i=Math.max(0,Math.min(deck.length,i+d));render()}
+function mark(ok){if(i>=deck.length)return;const k=deck[i].code;known.delete(k);rep.delete(k);(ok?known:rep).add(k);i++;render()}
+$('flipb').onclick=flip;$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('yes').onclick=()=>mark(true);$('no').onclick=()=>mark(false);
+$('shuf').onclick=()=>{document.querySelectorAll('.nav').forEach(n=>n.style.display='flex');build(true)};
+$('rst').onclick=()=>{document.querySelectorAll('.nav').forEach(n=>n.style.display='flex');build(false)};
+$('flt').onchange=()=>{document.querySelectorAll('.nav').forEach(n=>n.style.display='flex');build(false)};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);else if(e.key===' '){e.preventDefault();flip()}});
+build(false);
+try{const t=window.Telegram&&Telegram.WebApp;if(t){t.ready();t.expand();t.setHeaderColor('#14110f');t.setBackgroundColor('#14110f');if(t.disableVerticalSwipes)t.disableVerticalSwipes();}}catch(e){}
+</script>
+</body></html>
